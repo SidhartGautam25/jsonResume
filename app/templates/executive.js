@@ -1,5 +1,5 @@
 const executive = `declare fullName="Priya Sharma"
-declare title="Engineering Manager"
+declare title="VP of Engineering & Platform Strategy"
 declare location="Mumbai, India"
 declare email="priya@example.com"
 declare phone="+91 98111 22334"
@@ -7,19 +7,26 @@ declare linkedinLabel="LinkedIn"
 declare linkedinUrl="https://linkedin.com/in/priya"
 
 start
+init page
+set padding "22"
+set backgroundColor "#ffffff"
+end
+
+start
 init global
 set spaceFromLeft "0"
 set size "13"
 set color "#1f2937"
-set lineHeight "1.62"
+set lineHeight "1.46"
+set fontFamily "Arial, Helvetica, sans-serif"
 end
 
 start
 init hero
-set size "29"
+set size "30"
 set color "#111827"
 set fontWeight "700"
-set spaceFromBottom "4"
+set spaceFromBottom "2"
 end
 
 start
@@ -30,13 +37,13 @@ end
 
 start
 init section
-set size "12"
+set size "13"
 set color "#111827"
 set fontWeight "700"
 set transform "uppercase"
 set letterSpacing "1.5"
-set spaceFromTop "20"
-set spaceFromBottom "10"
+set spaceFromTop "16"
+set spaceFromBottom "8"
 end
 
 start
@@ -47,22 +54,31 @@ set fontWeight "700"
 end
 
 start
+init bullet
+set size "13"
+set lineHeight "1.44"
+set hangingIndent "14"
+set spaceFromLeft "12"
+set spaceFromBottom "4"
+end
+
+start
 write "$fullName"
 design hero
 end
 
 start
 muted "$title"
-set color "#4b5563"
+set color "#374151"
 set size "15"
-set spaceFromBottom "12"
+set spaceFromBottom "10"
 end
 
 start
 muted "$location"
 design muted
 layout "start"
-gap "14"
+gap "10"
 end
 
 startFromSameLine
@@ -88,10 +104,10 @@ end
 
 start
 draw "line"
-set weight "1"
-set color "#d1d5db"
-set spaceFromTop "14"
-set spaceFromBottom "16"
+set weight "2"
+set color "#111827"
+set spaceFromTop "12"
+set spaceFromBottom "4"
 end
 
 start
@@ -100,7 +116,7 @@ design section
 end
 
 start
-write "Engineering leader with a track record of scaling teams, improving delivery predictability, and aligning platform execution with product strategy in high-growth commerce environments."
+write "Engineering executive with 11+ years scaling product and platform organizations, strengthening delivery predictability, and aligning technical investments with revenue strategy across high-growth commerce and fintech companies."
 end
 
 start
@@ -111,10 +127,12 @@ end
 start
 badge "Team Scaling"
 badge "Roadmap Planning"
-badge "Hiring"
+badge "Executive Hiring"
 badge "Delivery Operations"
 badge "Cross-functional Leadership"
 badge "Platform Strategy"
+badge "FinOps & Budgeting"
+badge "SOC 2 Governance"
 end
 
 start
@@ -123,7 +141,7 @@ design section
 end
 
 start
-strong "Engineering Manager"
+strong "VP of Engineering"
 design roleTitle
 end
 
@@ -134,7 +152,7 @@ layout "between"
 end
 
 start
-muted "Mumbai"
+muted "Mumbai, India"
 design muted
 end
 
@@ -146,27 +164,32 @@ end
 
 start
 add "dot"
-write "Scaled the frontend platform organization from 4 to 11 engineers across product and infrastructure pods."
-set spaceFromLeft "14"
-set spaceFromTop "4"
+write "Scaled the platform and frontend engineering organization from 12 to 48 engineers across 6 autonomous product pods while maintaining 93% annual retention."
+design bullet
 end
 
 start
 add "dot"
-write "Introduced release health dashboards and quarterly planning rituals, improving on-time delivery by 27%."
-set spaceFromLeft "14"
+write "Introduced release health dashboards, SLO governance, and quarterly OKR rituals, improving on-time roadmap delivery by 27%."
+design bullet
 end
 
 start
 add "dot"
-write "Partnered with design, product, and data leadership to unify the customer account experience across web surfaces."
-set spaceFromLeft "14"
+write "Partnered with product, design, and data leadership to unify checkout and account architecture, increasing conversion by 9.4% across mobile web."
+design bullet
 end
 
 start
-strong "Senior Software Engineer"
+add "dot"
+write "Managed a $4.2M annual engineering and cloud budget, cutting infrastructure waste by 22% ahead of Series D readiness."
+design bullet
+set spaceFromBottom "10"
+end
+
+start
+strong "Senior Engineering Manager"
 design roleTitle
-set spaceFromTop "12"
 end
 
 startFromSameLine
@@ -176,7 +199,7 @@ layout "between"
 end
 
 start
-muted "Bengaluru"
+muted "Bengaluru, India"
 design muted
 end
 
@@ -188,15 +211,72 @@ end
 
 start
 add "dot"
-write "Owned critical checkout and account flows that supported multi-market rollouts and large seasonal traffic spikes."
-set spaceFromLeft "14"
-set spaceFromTop "4"
+write "Owned mission-critical storefront, payments, and customer identity systems supporting 6M+ monthly shoppers and 10x festive traffic peaks."
+design bullet
 end
 
 start
 add "dot"
-write "Mentored senior ICs into technical leadership roles and improved engineering calibration across teams."
-set spaceFromLeft "14"
+write "Mentored 6 senior individual contributors into engineering manager and staff engineer roles, raising org-wide calibration fairness."
+design bullet
+end
+
+start
+add "dot"
+write "Reduced average lead time from commit to production from 5 days to under 4 hours by sponsoring CI/CD and feature-flag investments."
+design bullet
+set spaceFromBottom "10"
+end
+
+start
+strong "Senior Software Engineer"
+design roleTitle
+end
+
+startFromSameLine
+strong "FinBridge Technologies"
+design roleTitle
+layout "between"
+end
+
+start
+muted "Pune, India"
+design muted
+end
+
+startFromSameLine
+muted "2014 - 2017"
+design muted
+layout "between"
+end
+
+start
+add "dot"
+write "Led architecture of a merchant onboarding portal serving 18,000+ SMB businesses across India and Southeast Asia."
+design bullet
+end
+
+start
+add "dot"
+write "Established automated API contract testing and on-call runbooks that cut high-severity customer incidents by 40%."
+design bullet
+end
+
+start
+write "Board Reporting & Governance"
+design section
+end
+
+start
+add "dot"
+write "Delivered quarterly executive and board readouts covering engineering velocity, hiring pipeline, security posture, cloud margins, and platform risk."
+design bullet
+end
+
+start
+add "dot"
+write "Chaired architecture review and security readiness forums supporting ISO 27001 and PCI-DSS enterprise audits."
+design bullet
 end
 
 start
@@ -210,18 +290,48 @@ design roleTitle
 end
 
 startFromSameLine
-muted "SP Jain Institute of Management"
+muted "2019 - 2021"
 design muted
 layout "between"
 end
 
 start
-write "Board Reporting"
+muted "SP Jain Institute of Management & Research · Executive Program"
+design muted
+set spaceFromBottom "6"
+end
+
+start
+strong "B.E. in Computer Engineering"
+design roleTitle
+end
+
+startFromSameLine
+muted "2010 - 2014"
+design muted
+layout "between"
+end
+
+start
+muted "University of Mumbai · First Class with Distinction"
+design muted
+end
+
+start
+write "Advisory & Speaking"
 design section
 end
 
 start
-write "Regular executive reporting covered delivery health, hiring velocity, roadmap confidence, platform risk, and customer experience priorities."
+add "dot"
+write "Advisor to 3 early-stage SaaS founders on engineering org design, hiring scorecards, and build-vs-buy strategy."
+design bullet
+end
+
+start
+add "dot"
+write "Keynote panelist at India SaaS Summit (2024) — Balancing Platform Reliability with High-Speed Product Shipping."
+design bullet
 end`;
 
 export default executive;

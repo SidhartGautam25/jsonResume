@@ -241,15 +241,38 @@ body {
 .hero-preview-paper {
   background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
   border-radius: 18px;
-  padding: 18px;
+  padding: 14px;
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
 }
 
-.hero-preview-paper .preview-content {
-  transform: scale(0.78);
-  transform-origin: top left;
-  width: 128%;
+.a4-thumbnail-wrap {
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  position: relative;
+  overflow: hidden;
+  background: var(--paper-bg);
+}
+
+.a4-thumbnail-paper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 18px;
+  box-sizing: border-box;
+  background: var(--paper-bg);
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.a4-thumbnail-paper > .preview-content {
+  flex: 1;
+  min-height: 0;
 }
 
 .insight-grid {
@@ -834,27 +857,11 @@ body {
 
 .gallery-thumbnail-wrap {
   width: 100%;
-  aspect-ratio: 1 / 1.1;
+  aspect-ratio: 210 / 297;
   overflow: hidden;
   background: var(--paper-bg);
   position: relative;
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.gallery-thumbnail {
-  width: 300%;
-  height: 300%;
-  transform: scale(0.33);
-  transform-origin: top left;
-  position: absolute;
-  top: 0;
-  left: 0;
-  padding: 30px;
-  background: var(--paper-bg);
-  pointer-events: none;
 }
 
 .gallery-card-footer {
