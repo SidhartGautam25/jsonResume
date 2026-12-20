@@ -423,29 +423,166 @@ body {
 }
 
 .panel-right {
-  padding: 20px;
+  padding: 0;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
 }
 
-.preview-stage {
+.preview-shell {
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 0;
   display: flex;
+  flex-direction: column;
+}
+
+.preview-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-soft);
+  background: rgba(15, 23, 42, 0.55);
+  flex-shrink: 0;
+}
+
+.preview-zoom-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.preview-tool-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font-size: 16px;
+  line-height: 1;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.preview-tool-btn:hover:not(:disabled) {
+  background: rgba(125, 211, 252, 0.14);
+  border-color: rgba(125, 211, 252, 0.35);
+}
+
+.preview-tool-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.preview-zoom-select {
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--border-soft);
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preview-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.preview-page-badge {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #94a3b8;
+  border: 1px solid var(--border-soft);
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 6px;
+  padding: 4px 7px;
+}
+
+.preview-download-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: #0284c7;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, opacity 0.15s ease;
+}
+
+.preview-download-btn:hover:not(:disabled) {
+  background: #0369a1;
+}
+
+.preview-download-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.preview-download-btn svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+
+.preview-error-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 14px;
+  background: rgba(220, 38, 38, 0.18);
+  border-bottom: 1px solid rgba(248, 113, 113, 0.35);
+  color: #fecaca;
+  font-size: 12px;
+}
+
+.preview-error-banner button {
+  background: none;
+  border: none;
+  color: #fecaca;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.preview-stage {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 16px;
+  display: flex;
+  background: rgba(2, 6, 23, 0.38);
 }
 
 .preview-scale-box {
   position: relative;
   flex-shrink: 0;
+  margin: auto;
 }
 
 .preview-scale-box .paper {
@@ -733,15 +870,17 @@ body {
 
 .code-area::-webkit-scrollbar,
 .paper::-webkit-scrollbar,
-.panel-right::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+.panel-right::-webkit-scrollbar,
+.preview-stage::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
 }
 
 .code-area::-webkit-scrollbar-thumb,
 .paper::-webkit-scrollbar-thumb,
-.panel-right::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
+.panel-right::-webkit-scrollbar-thumb,
+.preview-stage::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.3);
   border-radius: 10px;
   border: 2px solid transparent;
   background-clip: padding-box;
@@ -749,7 +888,8 @@ body {
 
 .code-area::-webkit-scrollbar-track,
 .paper::-webkit-scrollbar-track,
-.panel-right::-webkit-scrollbar-track {
+.panel-right::-webkit-scrollbar-track,
+.preview-stage::-webkit-scrollbar-track {
   background: rgba(255, 255, 255, 0.03);
 }
 
@@ -823,7 +963,9 @@ body {
   .navbar,
   .editor-sidebar,
   .editor-panel,
-  .preview-panel-head {
+  .preview-panel-head,
+  .preview-toolbar,
+  .preview-error-banner {
     display: none !important;
   }
 
@@ -831,7 +973,8 @@ body {
   .container,
   .editor-layout-wrapper,
   .grid,
-  .preview-panel {
+  .preview-panel,
+  .preview-shell {
     display: block !important;
     padding: 0 !important;
     margin: 0 !important;

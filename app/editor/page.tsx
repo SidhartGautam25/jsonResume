@@ -291,9 +291,10 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>codeResume export</title>
     <style>
+      *, *::before, *::after { box-sizing: border-box; }
       body { margin: 0; padding: 32px; background: #f8fafc; font-family: Arial, sans-serif; }
       .page { width: 210mm; height: 297mm; margin: 0 auto; background: white; padding: 18px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); }
-      .preview-content { color: #111827; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; flex: 1; }
+      .preview-content { color: #111827; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; flex: 1; min-height: 0; }
       .preview-element .dot { margin-right: 8px; font-weight: 700; }
       .preview-muted { color: #64748b; }
       .preview-headline-inline { display:inline-block; font-family: Arial, Helvetica, sans-serif; font-size: 22px; font-weight: 700; line-height: 1.1; margin-bottom: 4px; }
@@ -309,9 +310,12 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
           size: A4 portrait;
         }
         html, body {
+          width: 210mm !important;
+          height: 297mm !important;
           margin: 0 !important;
           padding: 0 !important;
           background: white !important;
+          overflow: hidden !important;
         }
         .page {
           width: 210mm !important;
@@ -325,7 +329,8 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
           overflow: hidden !important;
         }
         .preview-content {
-          min-height: 100% !important;
+          flex: 1;
+          min-height: 0;
           box-sizing: border-box !important;
         }
         html, body, .page, .preview-content, .preview-content * {
@@ -364,6 +369,8 @@ function EditorContent() {
 
   const [code, setCode] = useState(initialCode);
   const [parsedJson, setParsedJson] = useState<ParsedResume>(initialParsedJson);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -424,13 +431,47 @@ function EditorContent() {
     downloadFile('resume.html', renderHtmlDocument(result), 'text/html;charset=utf-8');
   };
 
-  const handleExportPdf = () => {
-    compileCode(code);
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        window.print();
+  const handleExportPdf = async () => {
+    if (isExportingPdf) {
+      return;
+    }
+
+    const result = compileCode(code);
+    setPdfError(null);
+    setIsExportingPdf(true);
+
+    try {
+      const response = await fetch('/api/export-pdf', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          html: renderHtmlDocument(result),
+          filename: 'resume.pdf',
+        }),
       });
-    });
+
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(errorBody.error || 'Failed to generate PDF.');
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'resume.pdf';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to generate PDF.';
+      setPdfError(message);
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   const createImageVariableName = () => {
@@ -512,8 +553,8 @@ function EditorContent() {
                 <button onClick={handleOpenImageUpload} className="secondary-action-btn">
                   Upload Image
                 </button>
-                <button onClick={handleExportPdf} className="secondary-action-btn">
-                  Export PDF
+                <button onClick={handleExportPdf} className="secondary-action-btn" disabled={isExportingPdf}>
+                  {isExportingPdf ? 'Exporting PDF...' : 'Export PDF'}
                 </button>
                 <button onClick={handleExportHtml} className="secondary-action-btn">
                   Export HTML
@@ -540,7 +581,15 @@ function EditorContent() {
           </div>
 
           <div className="panel panel-right preview-panel">
-            <A4Preview>
+            {pdfError ? (
+              <div className="preview-error-banner" role="alert">
+                <span>{pdfError}</span>
+                <button type="button" onClick={() => setPdfError(null)} aria-label="Dismiss error">
+                  ×
+                </button>
+              </div>
+            ) : null}
+            <A4Preview onDownloadPdf={handleExportPdf} isDownloadingPdf={isExportingPdf}>
               <Preview parsedJson={parsedJson} />
             </A4Preview>
           </div>
