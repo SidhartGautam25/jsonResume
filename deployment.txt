@@ -1,0 +1,89 @@
+Step 1 — Push to GitHub (on your Windows PC)
+
+Your repo inside jsonResume/ already points to https://github.com/SidhartGautam25/jsonResume.git. From d:\navneet_games\newresume\jsonResume:
+
+powershell
+git add .
+git commit -m "Add Docker, Compose, and Caddy setup for deployment"
+git push origin main
+
+(Replace main if your default branch has a different name.)
+
+Step 2 — Point your yamlresume domain to your Hostinger VPS
+Copy your VPS IPv4 address from Hostinger hPanel → VPS → Overview.
+Open your domain's DNS / Zone Editor for yamlresume.<tld> (replace <tld> with .com, .in, etc.):
+Add an A record: Name @, Value <YOUR_VPS_IP>, TTL 300 (or default).
+(Optional) Add an A record: Name www, Value <YOUR_VPS_IP>, TTL 300.
+Remove any conflicting old A or AAAA records for @.
+Wait a few minutes for DNS to propagate (verify with ping yamlresume.<tld>).
+Step 3 — Prepare your Hostinger VPS (SSH)
+
+Connect to your VPS:
+
+bash
+ssh root@<YOUR_VPS_IP>
+
+Install Docker + Docker Compose (Ubuntu/Debian):
+
+bash
+sudo apt update && sudo apt upgrade -y
+curl -fsSL https://get.docker.com | sh
+docker --version
+docker compose version
+
+Allow SSH, HTTP, and HTTPS in the firewall (if ufw is active):
+
+bash
+sudo ufw allow OpenSSH
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw allow 443/udp
+sudo ufw enable
+Step 4 — Clone, configure .env, and run
+bash
+git clone https://github.com/SidhartGautam25/jsonResume.git
+cd jsonResume
+
+Create .env with your exact domain (no https://, no trailing slash):
+
+bash
+echo "DOMAIN=yamlresume.com" > .env
+
+(Replace yamlresume.com with your actual TLD, e.g., yamlresume.in, yamlresume.io, etc.)
+
+Build and start both containers:
+
+bash
+docker compose up -d --build
+
+Check status and logs:
+
+bash
+docker compose ps
+docker compose logs -f caddy
+
+Within ~15–60 seconds (once DNS points to the VPS), Caddy automatically issues a Let's Encrypt SSL certificate and your site is live at:
+
+https://yamlresume.<tld>
+https://yamlresume.<tld>/templates
+https://yamlresume.<tld>/editor?template=academic_latex_cv
+
+(If you also created the www A record, uncomment the www.{$DOMAIN} block in Caddyfile and run docker compose restart caddy.)
+
+Step 5 — Future updates (redeploying after changes)
+
+Whenever you push new commits to GitHub, run on your VPS:
+
+bash
+cd ~/jsonResume
+git pull origin main
+docker compose up -d --build
+docker image prune -f
+Quick troubleshooting
+SSL cert fails in Caddy logs: Confirm port 80 and 443 are open in Hostinger's VPS Firewall panel AND dig +short yamlresume.<tld> returns your exact VPS IPv4.
+Verify PDF export on VPS: Open /editor?template=royal_banner_sidebar and click PDF — if anything fails, inspect logs with docker compose logs -f app.
+Low-RAM VPS (1 GB): Add a 2 GB swap file before running docker compose up -d --build so Next.js + Chromium never hit OOM during build/export.
+Verification performed here
+npx.cmd tsc --noEmit passed with 0 errors.
+git status --short confirmed the expected files are ready to commit.
+Note: I did not run docker build locally since Docker isn't running in this sandbox — test the first build on your VPS in Step 4 and paste any output if you hit an error.

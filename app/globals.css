@@ -30,7 +30,7 @@ body {
 .app-root {
   color: #d9e0e6;
   min-height: 100vh;
-  padding: 24px 32px;
+  padding: clamp(12px, 2vh, 22px) clamp(14px, 2.5vw, 28px);
 }
 
 .container {
@@ -46,7 +46,7 @@ body {
 .home-shell {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: clamp(14px, 2.4vh, 24px);
 }
 
 .header {
@@ -72,8 +72,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 20px;
-  padding: 18px 32px;
+  gap: 16px;
+  padding: clamp(10px, 1.6vh, 16px) clamp(16px, 2.5vw, 28px);
   background: var(--panel-dark);
   border: 1px solid var(--border-soft);
   border-radius: 12px;
@@ -111,7 +111,7 @@ body {
 .nav-link-strong {
   color: #08111f;
   background: linear-gradient(135deg, #7dd3fc, #facc15);
-  padding: 10px 14px;
+  padding: 8px 14px;
   border-radius: 999px;
 }
 
@@ -120,14 +120,10 @@ body {
 }
 
 .hero-section {
-  display: grid;
-  grid-template-columns: 1.2fr 0.8fr;
-  gap: 28px;
-  align-items: stretch;
+  display: block;
 }
 
 .hero-copy-wrap,
-.hero-preview-card,
 .insight-card,
 .docs-card,
 .docs-section,
@@ -141,14 +137,18 @@ body {
 }
 
 .hero-copy-wrap {
-  padding: 44px;
+  padding: clamp(18px, 3.6vh, 42px) clamp(18px, 4vw, 44px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
 }
 
 .eyebrow {
-  margin: 0 0 12px 0;
+  margin: 0 0 clamp(6px, 1.2vh, 12px) 0;
   text-transform: uppercase;
   letter-spacing: 0.18em;
-  font-size: 12px;
+  font-size: 11px;
   color: #7dd3fc;
   font-weight: 700;
 }
@@ -156,30 +156,32 @@ body {
 .hero-title {
   margin: 0;
   color: #f8fafc;
-  font-size: clamp(42px, 6vw, 72px);
-  line-height: 0.98;
-  letter-spacing: -0.05em;
-  max-width: 11ch;
+  font-size: clamp(24px, min(4vw, 6vh), 46px);
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  max-width: 26ch;
+  text-wrap: balance;
 }
 
 .hero-title-docs {
   max-width: 12ch;
-  font-size: clamp(36px, 5vw, 56px);
+  font-size: clamp(32px, 4.5vw, 52px);
 }
 
 .hero-copy {
-  margin: 20px 0 0 0;
-  max-width: 62ch;
+  margin: clamp(8px, 1.8vh, 16px) 0 0 0;
+  max-width: 60ch;
   color: var(--muted-text);
-  font-size: 17px;
-  line-height: 1.7;
+  font-size: clamp(13.5px, min(1.25vw, 2.3vh), 16px);
+  line-height: 1.55;
 }
 
 .hero-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px;
-  margin-top: 28px;
+  justify-content: center;
+  gap: 10px;
+  margin-top: clamp(12px, 2.4vh, 22px);
 }
 
 .primary-link,
@@ -192,14 +194,16 @@ body {
 .primary-link {
   color: #08111f;
   background: linear-gradient(135deg, #facc15, #fb923c);
-  padding: 14px 18px;
+  padding: 10px 18px;
+  font-size: 14px;
   border-radius: 999px;
 }
 
 .secondary-link {
   color: #dbeafe;
   border: 1px solid var(--border-soft);
-  padding: 14px 18px;
+  padding: 10px 18px;
+  font-size: 14px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.03);
 }
@@ -211,42 +215,18 @@ body {
 .feature-pill-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 28px;
+  justify-content: center;
+  gap: 8px;
+  margin-top: clamp(12px, 2.2vh, 20px);
 }
 
 .feature-pill {
   border-radius: 999px;
-  padding: 10px 14px;
+  padding: 6px 12px;
   background: rgba(125, 211, 252, 0.08);
   border: 1px solid rgba(125, 211, 252, 0.16);
   color: #dbeafe;
-  font-size: 14px;
-}
-
-.hero-preview-card {
-  padding: 20px;
-  display: flex;
-  flex-direction: column;
-}
-
-.hero-preview-label {
-  color: var(--muted-text);
-  font-size: 13px;
-  margin-bottom: 16px;
-  text-transform: uppercase;
-  letter-spacing: 0.14em;
-}
-
-.hero-preview-paper {
-  background: linear-gradient(180deg, #f8fafc 0%, #e2e8f0 100%);
-  border-radius: 18px;
-  padding: 14px;
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+  font-size: 12px;
 }
 
 .a4-thumbnail-wrap {
@@ -1175,15 +1155,15 @@ body {
 
 @media (max-width: 640px) {
   .app-root {
-    padding: 18px;
+    padding: 16px;
   }
 
   .navbar {
-    padding: 18px 20px;
+    padding: 16px 18px;
   }
 
   .hero-title {
-    font-size: 40px;
+    font-size: clamp(26px, 7.5vw, 34px);
     max-width: none;
   }
 }
