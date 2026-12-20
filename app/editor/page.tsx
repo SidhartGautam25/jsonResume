@@ -3,6 +3,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Editor, Preview } from "../comp/preview";
+import { A4Preview } from "../comp/a4-preview";
 import { parseCodeToJson } from '../utils/jsonParsing';
 import { templates } from '../templates/registry';
 import { SiteHeader } from "../comp/site-header";
@@ -291,8 +292,8 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
     <title>codeResume export</title>
     <style>
       body { margin: 0; padding: 32px; background: #f8fafc; font-family: Arial, sans-serif; }
-      .page { max-width: 860px; margin: 0 auto; background: white; padding: 28px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); }
-      .preview-content { color: #111827; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; }
+      .page { width: 210mm; height: 297mm; margin: 0 auto; background: white; padding: 18px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); }
+      .preview-content { color: #111827; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; flex: 1; }
       .preview-element .dot { margin-right: 8px; font-weight: 700; }
       .preview-muted { color: #64748b; }
       .preview-headline-inline { display:inline-block; font-family: Arial, Helvetica, sans-serif; font-size: 22px; font-weight: 700; line-height: 1.1; margin-bottom: 4px; }
@@ -305,7 +306,7 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
       @media print {
         @page {
           margin: 0;
-          size: auto;
+          size: A4 portrait;
         }
         html, body {
           margin: 0 !important;
@@ -313,11 +314,15 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
           background: white !important;
         }
         .page {
+          width: 210mm !important;
+          height: 297mm !important;
+          min-height: 297mm !important;
           max-width: none !important;
           margin: 0 !important;
-          padding: 28px !important;
+          padding: 18px !important;
+          box-sizing: border-box !important;
           box-shadow: none !important;
-          min-height: 100vh !important;
+          overflow: hidden !important;
         }
         .preview-content {
           min-height: 100% !important;
@@ -535,9 +540,9 @@ function EditorContent() {
           </div>
 
           <div className="panel panel-right preview-panel">
-            <div className="paper print-paper">
+            <A4Preview>
               <Preview parsedJson={parsedJson} />
-            </div>
+            </A4Preview>
           </div>
         </div>
       </div>
