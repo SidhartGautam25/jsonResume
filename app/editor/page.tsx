@@ -1,6 +1,7 @@
 'use client'
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { Editor, Preview } from "../comp/preview";
 import { parseCodeToJson } from '../utils/jsonParsing';
 import { templates } from '../templates/registry';
@@ -291,7 +292,7 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
     <style>
       body { margin: 0; padding: 32px; background: #f8fafc; font-family: Arial, sans-serif; }
       .page { max-width: 860px; margin: 0 auto; background: white; padding: 28px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); }
-      .preview-content { color: #111827; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.45; min-height: 100%; display: flex; flex-direction: column; }
+      .preview-content { color: #111827; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; }
       .preview-element .dot { margin-right: 8px; font-weight: 700; }
       .preview-muted { color: #64748b; }
       .preview-headline-inline { display:inline-block; font-family: Arial, Helvetica, sans-serif; font-size: 22px; font-weight: 700; line-height: 1.1; margin-bottom: 4px; }
@@ -301,6 +302,32 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
       .preview-hanging-dot { display:inline-block; flex-shrink:0; }
       .preview-hanging-text { flex:1; min-width:0; }
       strong { font-weight: 700; }
+      @media print {
+        @page {
+          margin: 0;
+          size: auto;
+        }
+        html, body {
+          margin: 0 !important;
+          padding: 0 !important;
+          background: white !important;
+        }
+        .page {
+          max-width: none !important;
+          margin: 0 !important;
+          padding: 28px !important;
+          box-shadow: none !important;
+          min-height: 100vh !important;
+        }
+        .preview-content {
+          min-height: 100% !important;
+          box-sizing: border-box !important;
+        }
+        html, body, .page, .preview-content, .preview-content * {
+          -webkit-print-color-adjust: exact !important;
+          print-color-adjust: exact !important;
+        }
+      }
     </style>
   </head>
   <body>
@@ -457,10 +484,18 @@ function EditorContent() {
 
   return (
     <div className="app-root">
-      <div className="container">
-        <div style={{ marginBottom: '24px' }}>
-          <SiteHeader showLaunchButton={false} />
-        </div>
+      <div className="editor-layout-wrapper">
+        <aside className="editor-sidebar">
+          <Link href="/" className="editor-sidebar-link" title="Home">
+            <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+          </Link>
+          <Link href="/templates" className="editor-sidebar-link" title="Templates">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+          </Link>
+          <Link href="/docs" className="editor-sidebar-link" title="Documentation">
+            <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+          </Link>
+        </aside>
 
         <div className="grid editor-grid">
           <div className="panel panel-left editor-panel">
@@ -500,15 +535,6 @@ function EditorContent() {
           </div>
 
           <div className="panel panel-right preview-panel">
-            <div className="preview-panel-head">
-              <div>
-                <p className="eyebrow">Preview</p>
-                <h2>Ready for export</h2>
-              </div>
-              <p className="preview-panel-copy">
-                PDF uses your browser print dialog. HTML, JSON, and TXT download directly.
-              </p>
-            </div>
             <div className="paper print-paper">
               <Preview parsedJson={parsedJson} />
             </div>
