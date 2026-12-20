@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { SiteHeader } from "../comp/site-header";
-import { Preview } from "../comp/preview";
+import { A4Thumbnail } from "../comp/a4-thumbnail";
 import { templates } from "./registry";
 import { parseCodeToJson } from "../utils/jsonParsing";
 
@@ -47,9 +47,7 @@ export default function TemplatesPage() {
             <Link href={`/editor?template=${key}`} key={key} style={{ textDecoration: 'none' }}>
               <div className="gallery-card">
                 <div className="gallery-thumbnail-wrap">
-                  <div className="gallery-thumbnail">
-                    <Preview parsedJson={parseCodeToJson(code)} disableLinks={true} />
-                  </div>
+                  <A4Thumbnail parsedJson={parseCodeToJson(code)} />
                 </div>
                 <div className="gallery-card-footer">
                   <h3>{formatTemplateName(key)}</h3>

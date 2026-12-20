@@ -1,36 +1,76 @@
 'use client'
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Editor, Preview } from "../comp/preview";
+import { Editor } from "../comp/preview";
+import { A4Preview } from "../comp/a4-preview";
 import { parseCodeToJson } from '../utils/jsonParsing';
 import { templates } from '../templates/registry';
 import { SiteHeader } from "../comp/site-header";
 import { convertToReactStyles } from "../utils/design";
-
-type ParsedContentItem = {
-  type: string;
-  value?: string;
-};
-
-type ParsedElement = {
-  type: string;
-  content: ParsedContentItem[];
-  styles: Record<string, string>;
-  isInline: boolean;
-  src?: string | null;
-  url: string | null;
-  layout: string | null;
-  gap: string | null;
-};
-
-type ParsedResume = {
-  pageStyles?: Record<string, string>;
-  elements: ParsedElement[];
-};
+import {
+  groupLineElements,
+  groupRenderSections,
+  type ParsedContentItem,
+  type ParsedElement,
+  type ParsedResume,
+  type RenderSection,
+} from "../utils/resumeLayout";
 
 const UPLOADED_ASSETS_STORAGE_KEY = 'codeResume-uploaded-assets';
+const SIDEBAR_OPEN_STORAGE_KEY = 'codeResume-sidebar-open';
 const ASSET_TOKEN_PREFIX = '@asset:';
+
+const formatYamlScalar = (value: unknown): string => {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  const str = String(value);
+  if (str === '') return '""';
+  const needsQuotes =
+    /^[\s\-?:,[\]{}#&*!|>'"%@`]|[\s:]$|\n|: |\s#|^(true|false|null|yes|no|on|off|~)$/i.test(str) ||
+    /^-?\d+(\.\d+)?$/.test(str);
+  return needsQuotes ? JSON.stringify(str) : str;
+};
+
+const toYaml = (value: unknown, indent = 0): string => {
+  const pad = '  '.repeat(indent);
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) return '[]';
+    return value
+      .map((item) => {
+        if (item !== null && typeof item === 'object') {
+          const nested = toYaml(item, indent + 1);
+          if (nested === '{}' || nested === '[]') {
+            return `${pad}- ${nested}`;
+          }
+          return `${pad}-\n${nested}`;
+        }
+        return `${pad}- ${formatYamlScalar(item)}`;
+      })
+      .join('\n');
+  }
+
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (entries.length === 0) return '{}';
+    return entries
+      .map(([key, item]) => {
+        const safeKey = /^[A-Za-z_][A-Za-z0-9_-]*$/.test(key) ? key : JSON.stringify(key);
+        if (item !== null && typeof item === 'object') {
+          const nested = toYaml(item, indent + 1);
+          if (nested === '{}' || nested === '[]') {
+            return `${pad}${safeKey}: ${nested}`;
+          }
+          return `${pad}${safeKey}:\n${nested}`;
+        }
+        return `${pad}${safeKey}: ${formatYamlScalar(item)}`;
+      })
+      .join('\n');
+  }
+
+  return `${pad}${formatYamlScalar(value)}`;
+};
 
 const toKebabCase = (value: string) => value.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`);
 
@@ -52,107 +92,6 @@ const toReactStyleMap = (
   styles?: Record<string, string | number | null | undefined>
 ): Record<string, string> =>
   convertToReactStyles((styles ?? {}) as unknown as Record<string, string>) as Record<string, string>;
-
-const groupRenderSections = (elements: ParsedElement[]) => {
-  const columnStyleMap: Record<string, string> = {
-    backgroundColor: 'columnBackgroundColor',
-    padding: 'columnPadding',
-    paddingTop: 'columnPaddingTop',
-    paddingBottom: 'columnPaddingBottom',
-    paddingLeft: 'columnPaddingLeft',
-    paddingRight: 'columnPaddingRight',
-    borderWidth: 'columnBorderWidth',
-    borderColor: 'columnBorderColor',
-    borderRadius: 'columnBorderRadius',
-  };
-  const sections: Array<
-    | { type: 'elements'; elements: ParsedElement[] }
-    | {
-        type: 'columns';
-        columns: Array<{
-          name: string;
-          width: string | null;
-          styles: Record<string, string | null>;
-          elements: ParsedElement[];
-        }>;
-        gap: string;
-      }
-  > = [];
-
-  for (let index = 0; index < elements.length; index += 1) {
-    const element = elements[index];
-    const columnName = element.styles?.column;
-
-    if (!columnName) {
-      sections.push({ type: 'elements', elements: [element] });
-      continue;
-    }
-
-    const columnElements: ParsedElement[] = [];
-
-    while (index < elements.length && elements[index].styles?.column) {
-      columnElements.push(elements[index]);
-      index += 1;
-    }
-
-    index -= 1;
-
-    const columns: Array<{ name: string; width: string | null; styles: Record<string, string | null>; elements: ParsedElement[] }> = [];
-    const byName = new Map<string, { name: string; width: string | null; styles: Record<string, string | null>; elements: ParsedElement[] }>();
-
-    columnElements.forEach((columnElement) => {
-      const name = columnElement.styles.column;
-      if (!byName.has(name)) {
-        const columnConfig = {
-          name,
-          width: columnElement.styles.columnWidth || null,
-          styles: {
-            backgroundColor: columnElement.styles.columnBackgroundColor || null,
-            padding: columnElement.styles.columnPadding || null,
-            paddingTop: columnElement.styles.columnPaddingTop || null,
-            paddingBottom: columnElement.styles.columnPaddingBottom || null,
-            paddingLeft: columnElement.styles.columnPaddingLeft || null,
-            paddingRight: columnElement.styles.columnPaddingRight || null,
-            borderWidth: columnElement.styles.columnBorderWidth || null,
-            borderColor: columnElement.styles.columnBorderColor || null,
-            borderRadius: columnElement.styles.columnBorderRadius || null,
-          },
-          elements: [],
-        };
-        byName.set(name, columnConfig);
-        columns.push(columnConfig);
-      }
-      const columnConfig = byName.get(name);
-      if (!columnConfig) {
-        return;
-      }
-      if (!columnConfig.width && columnElement.styles.columnWidth) {
-        columnConfig.width = columnElement.styles.columnWidth;
-      }
-      Object.entries(columnStyleMap).forEach(([styleKey, elementKey]) => {
-        if (!columnConfig.styles[styleKey] && columnElement.styles[elementKey]) {
-          columnConfig.styles[styleKey] = columnElement.styles[elementKey];
-        }
-      });
-      columnConfig.elements.push(columnElement);
-    });
-
-    const columnGap = columnElements.find((columnElement) => columnElement.styles?.columnGap)?.styles?.columnGap || '24';
-    sections.push({ type: 'columns', columns, gap: columnGap });
-  }
-
-  const mergedSections: typeof sections = [];
-  sections.forEach((section) => {
-    const previousSection = mergedSections[mergedSections.length - 1];
-    if (section.type === 'elements' && previousSection?.type === 'elements') {
-      previousSection.elements.push(...section.elements);
-    } else {
-      mergedSections.push(section);
-    }
-  });
-
-  return mergedSections;
-};
 
 const renderContentItem = (item: ParsedContentItem) => {
   if (item.type === 'text') return `<span>${escapeHtml(item.value || '')}</span>`;
@@ -207,16 +146,9 @@ const renderElementHtml = (element: ParsedElement) => {
   return content;
 };
 
-const renderHtmlDocument = (parsedJson: ParsedResume) => {
+const renderHtmlDocument = (parsedJson: ParsedResume, paginatedPages?: RenderSection[][] | null) => {
   const renderLineGroups = (elements: ParsedElement[]) => {
-    const groupedLines = elements.reduce((acc: ParsedElement[][], element: ParsedElement) => {
-      if (element.isInline && acc.length > 0) {
-        acc[acc.length - 1].push(element);
-      } else {
-        acc.push([element]);
-      }
-      return acc;
-    }, []);
+    const groupedLines = groupLineElements(elements);
 
     const justifyContentMap: Record<string, string> = {
       start: 'flex-start',
@@ -246,42 +178,54 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
     }).join('');
   };
 
-  const renderSections = groupRenderSections(parsedJson.elements);
-  const html = renderSections.map((section) => {
-    if (section.type === 'columns') {
-      const normalizedGap = /^\d+(\.\d+)?$/.test(String(section.gap)) ? `${section.gap}px` : section.gap;
-      const hasRemainingHeight = section.columns.some((column) =>
-        column.elements.some((element) => element.styles?.height === 'remaining')
-      );
-      const columnsHtml = section.columns.map((column) => {
-        const width = column.width || '1fr';
-        const normalizedWidth = /^\d+(\.\d+)?$/.test(String(width)) ? `${width}px` : width;
-        const isFixedWidth = /^\d+(\.\d+)?(px)?$/.test(String(width));
-        const containerStyle = styleObjectToString(toReactStyleMap({
-          backgroundColor: column.styles.backgroundColor || '',
-          padding: column.styles.padding || '',
-          paddingTop: column.styles.paddingTop || '',
-          paddingBottom: column.styles.paddingBottom || '',
-          paddingLeft: column.styles.paddingLeft || '',
-          paddingRight: column.styles.paddingRight || '',
-          borderWidth: column.styles.borderWidth || '',
-          borderColor: column.styles.borderColor || '',
-          borderRadius: column.styles.borderRadius || '',
-        }));
-        const columnStyle = width === '1fr'
-          ? `flex:1;min-width:0;display:flex;flex-direction:column;${containerStyle}`
-          : isFixedWidth
-            ? `width:${normalizedWidth};min-width:0;flex-shrink:0;display:flex;flex-direction:column;${containerStyle}`
-            : `flex-basis:${normalizedWidth};min-width:0;flex-shrink:1;display:flex;flex-direction:column;${containerStyle}`;
-        return `<div style="${columnStyle}">${renderLineGroups(column.elements)}</div>`;
-      }).join('');
-      return `<div style="display:flex;align-items:stretch;gap:${normalizedGap};${hasRemainingHeight ? 'flex:1;min-height:0;' : ''}">${columnsHtml}</div>`;
-    }
+  const renderSectionsHtml = (sections: RenderSection[]) =>
+    sections.map((section) => {
+      if (section.type === 'columns') {
+        const normalizedGap = /^\d+(\.\d+)?$/.test(String(section.gap)) ? `${section.gap}px` : section.gap;
+        const hasRemainingHeight =
+          Boolean(section.stretchRemaining) ||
+          section.columns.some((column) =>
+            column.elements.some((element) => element.styles?.height === 'remaining')
+          );
+        const columnsHtml = section.columns.map((column) => {
+          const width = column.width || '1fr';
+          const normalizedWidth = /^\d+(\.\d+)?$/.test(String(width)) ? `${width}px` : width;
+          const isFixedWidth = /^\d+(\.\d+)?(px)?$/.test(String(width));
+          const containerStyle = styleObjectToString(toReactStyleMap({
+            backgroundColor: column.styles.backgroundColor || '',
+            padding: column.styles.padding || '',
+            paddingTop: column.styles.paddingTop || '',
+            paddingBottom: column.styles.paddingBottom || '',
+            paddingLeft: column.styles.paddingLeft || '',
+            paddingRight: column.styles.paddingRight || '',
+            borderWidth: column.styles.borderWidth || '',
+            borderColor: column.styles.borderColor || '',
+            borderRadius: column.styles.borderRadius || '',
+          }));
+          const columnStyle = width === '1fr'
+            ? `flex:1;min-width:0;display:flex;flex-direction:column;${containerStyle}`
+            : isFixedWidth
+              ? `width:${normalizedWidth};min-width:0;flex-shrink:0;display:flex;flex-direction:column;${containerStyle}`
+              : `flex-basis:${normalizedWidth};min-width:0;flex-shrink:1;display:flex;flex-direction:column;${containerStyle}`;
+          return `<div style="${columnStyle}">${renderLineGroups(column.elements)}</div>`;
+        }).join('');
+        return `<div style="display:flex;align-items:stretch;gap:${normalizedGap};${hasRemainingHeight ? 'flex:1;min-height:0;' : ''}">${columnsHtml}</div>`;
+      }
 
-    return renderLineGroups(section.elements);
-  }).join('');
+      return renderLineGroups(section.elements);
+    }).join('');
 
+  const pagesToRender =
+    paginatedPages && paginatedPages.length > 0
+      ? paginatedPages
+      : [groupRenderSections(parsedJson.elements)];
   const pageStyle = styleObjectToString(toReactStyleMap(parsedJson.pageStyles));
+  const pagesHtml = pagesToRender
+    .map(
+      (sections) =>
+        `<div class="page"><div class="preview-content" style="${pageStyle}">${renderSectionsHtml(sections)}</div></div>`
+    )
+    .join('\n    ');
 
   return `<!doctype html>
 <html lang="en">
@@ -290,9 +234,10 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>codeResume export</title>
     <style>
-      body { margin: 0; padding: 32px; background: #f8fafc; font-family: Arial, sans-serif; }
-      .page { max-width: 860px; margin: 0 auto; background: white; padding: 28px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); }
-      .preview-content { color: #111827; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; }
+      *, *::before, *::after { box-sizing: border-box; }
+      body { margin: 0; padding: 32px; background: #e2e8f0; font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; gap: 24px; }
+      .page { width: 210mm; height: 297mm; margin: 0 auto; background: white; padding: 18px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12); }
+      .preview-content { color: #111827; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; flex: 1; min-height: 0; }
       .preview-element .dot { margin-right: 8px; font-weight: 700; }
       .preview-muted { color: #64748b; }
       .preview-headline-inline { display:inline-block; font-family: Arial, Helvetica, sans-serif; font-size: 22px; font-weight: 700; line-height: 1.1; margin-bottom: 4px; }
@@ -305,22 +250,37 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
       @media print {
         @page {
           margin: 0;
-          size: auto;
+          size: A4 portrait;
         }
         html, body {
+          width: 210mm !important;
+          height: auto !important;
           margin: 0 !important;
           padding: 0 !important;
+          display: block !important;
           background: white !important;
+          overflow: visible !important;
         }
         .page {
+          width: 210mm !important;
+          height: 297mm !important;
+          min-height: 297mm !important;
           max-width: none !important;
           margin: 0 !important;
-          padding: 28px !important;
+          padding: 18px !important;
+          box-sizing: border-box !important;
           box-shadow: none !important;
-          min-height: 100vh !important;
+          overflow: hidden !important;
+          break-after: page;
+          page-break-after: always;
+        }
+        .page:last-child {
+          break-after: auto;
+          page-break-after: auto;
         }
         .preview-content {
-          min-height: 100% !important;
+          flex: 1;
+          min-height: 0;
           box-sizing: border-box !important;
         }
         html, body, .page, .preview-content, .preview-content * {
@@ -331,9 +291,7 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
     </style>
   </head>
   <body>
-    <div class="page">
-      <div class="preview-content" style="${pageStyle}">${html}</div>
-    </div>
+    ${pagesHtml}
   </body>
 </html>`;
 };
@@ -359,37 +317,49 @@ function EditorContent() {
 
   const [code, setCode] = useState(initialCode);
   const [parsedJson, setParsedJson] = useState<ParsedResume>(initialParsedJson);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+    try {
+      return window.localStorage.getItem(SIDEBAR_OPEN_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const paginatedPagesRef = useRef<RenderSection[][] | null>(null);
+  const handlePagesChange = useCallback((pages: RenderSection[][]) => {
+    paginatedPagesRef.current = pages;
+  }, []);
 
   useEffect(() => {
     window.localStorage.setItem(UPLOADED_ASSETS_STORAGE_KEY, JSON.stringify(uploadedAssets));
   }, [uploadedAssets]);
 
-  const buildSelfContainedDsl = (sourceCode: string, assets: Record<string, string>) =>
-    sourceCode
-      .split('\n')
-      .map((line) => {
-        const declareMatch = line.match(/^(\s*)declare\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*["'](@asset:[A-Za-z_][A-Za-z0-9_]*)["']\s*$/);
-        if (!declareMatch) {
-          return line;
-        }
-
-        const [, indentation, variableName, assetToken] = declareMatch;
-        const assetKey = assetToken.slice(ASSET_TOKEN_PREFIX.length);
-        const assetValue = assets[assetKey];
-        if (!assetValue) {
-          return line;
-        }
-
-        return `${indentation}declare ${variableName}="${assetValue}"`;
-      })
-      .join('\n');
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, String(isSidebarOpen));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [isSidebarOpen]);
 
   const compileCode = (nextCode: string, assetMap: Record<string, string> = uploadedAssets) => {
     const result = parseCodeToJson(nextCode, assetMap) as ParsedResume;
+    paginatedPagesRef.current = null;
     setParsedJson(result);
     return result;
   };
+
+  const waitForNextPaint = () =>
+    new Promise<void>((resolve) => {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => resolve());
+      });
+    });
 
   const downloadFile = (filename: string, content: string, mimeType: string) => {
     const blob = new Blob([content], { type: mimeType });
@@ -405,27 +375,53 @@ function EditorContent() {
     compileCode(code);
   };
 
-  const handleExportJson = () => {
+  const handleExportYaml = () => {
     const result = compileCode(code);
-    downloadFile('resume.json', JSON.stringify(result, null, 2), 'application/json');
+    downloadFile('resume.yaml', `${toYaml(result)}\n`, 'application/x-yaml;charset=utf-8');
   };
 
-  const handleExportDsl = () => {
-    downloadFile('resume.coderesume.txt', buildSelfContainedDsl(code, uploadedAssets), 'text/plain;charset=utf-8');
-  };
+  const handleExportPdf = async () => {
+    if (isExportingPdf) {
+      return;
+    }
 
-  const handleExportHtml = () => {
     const result = compileCode(code);
-    downloadFile('resume.html', renderHtmlDocument(result), 'text/html;charset=utf-8');
-  };
+    setPdfError(null);
+    setIsExportingPdf(true);
 
-  const handleExportPdf = () => {
-    compileCode(code);
-    window.requestAnimationFrame(() => {
-      window.requestAnimationFrame(() => {
-        window.print();
+    try {
+      await waitForNextPaint();
+      const response = await fetch('/api/export-pdf', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          html: renderHtmlDocument(result, paginatedPagesRef.current),
+          filename: 'resume.pdf',
+        }),
       });
-    });
+
+      if (!response.ok) {
+        const errorBody = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(errorBody.error || 'Failed to generate PDF.');
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'resume.pdf';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Failed to generate PDF.';
+      setPdfError(message);
+    } finally {
+      setIsExportingPdf(false);
+    }
   };
 
   const createImageVariableName = () => {
@@ -483,61 +479,73 @@ function EditorContent() {
   };
 
   return (
-    <div className="app-root">
-      <div className="editor-layout-wrapper">
-        <aside className="editor-sidebar">
-          <Link href="/" className="editor-sidebar-link" title="Home">
-            <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-          </Link>
-          <Link href="/templates" className="editor-sidebar-link" title="Templates">
-            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-          </Link>
-          <Link href="/docs" className="editor-sidebar-link" title="Documentation">
-            <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
-          </Link>
-        </aside>
+    <div className="app-root editor-app-root">
+      <div className={`editor-layout-wrapper${isSidebarOpen ? '' : ' sidebar-collapsed'}`}>
+        {isSidebarOpen ? (
+          <aside className="editor-sidebar">
+            <button
+              type="button"
+              className="editor-sidebar-link editor-sidebar-toggle"
+              onClick={() => setIsSidebarOpen(false)}
+              title="Hide sidebar"
+              aria-label="Hide sidebar"
+            >
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+            </button>
+            <Link href="/" className="editor-sidebar-link" title="Home">
+              <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+            </Link>
+            <Link href="/templates" className="editor-sidebar-link" title="Templates">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            </Link>
+            <Link href="/docs" className="editor-sidebar-link" title="Documentation">
+              <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+            </Link>
+          </aside>
+        ) : (
+          <button
+            type="button"
+            className="sidebar-toggle-fab"
+            onClick={() => setIsSidebarOpen(true)}
+            title="Show navigation sidebar"
+            aria-label="Show navigation sidebar"
+          >
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+          </button>
+        )}
 
         <div className="grid editor-grid">
           <div className="panel panel-left editor-panel">
-            <div className="editor-toolbar">
-              <button onClick={handleCompile} className="compile-btn">
-                Compile
-              </button>
-              <div className="export-row">
-                <button onClick={handleOpenImageUpload} className="secondary-action-btn">
-                  Upload Image
-                </button>
-                <button onClick={handleExportPdf} className="secondary-action-btn">
-                  Export PDF
-                </button>
-                <button onClick={handleExportHtml} className="secondary-action-btn">
-                  Export HTML
-                </button>
-                <button onClick={handleExportJson} className="secondary-action-btn">
-                  Export JSON
-                </button>
-                <button onClick={handleExportDsl} className="secondary-action-btn">
-                  Export TXT
-                </button>
-              </div>
-              <input
-                ref={imageInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                style={{ display: 'none' }}
-              />
-            </div>
-
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              style={{ display: 'none' }}
+            />
             <div className="editor-wrap">
               <Editor code={code} setCode={setCode} />
             </div>
           </div>
 
           <div className="panel panel-right preview-panel">
-            <div className="paper print-paper">
-              <Preview parsedJson={parsedJson} />
-            </div>
+            {pdfError ? (
+              <div className="preview-error-banner" role="alert">
+                <span>{pdfError}</span>
+                <button type="button" onClick={() => setPdfError(null)} aria-label="Dismiss error">
+                  ×
+                </button>
+              </div>
+            ) : null}
+            <A4Preview
+              parsedJson={parsedJson}
+              onCompile={handleCompile}
+              onUploadImage={handleOpenImageUpload}
+              onExportYaml={handleExportYaml}
+              onDownloadPdf={handleExportPdf}
+              isDownloadingPdf={isExportingPdf}
+              onPagesChange={handlePagesChange}
+            />
           </div>
         </div>
       </div>
