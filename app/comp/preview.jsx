@@ -3,6 +3,7 @@
 import React from 'react';
 // import { convertToReactStyles } from "../../../codeResume/client/src/utils/design";
 import { convertToReactStyles } from "../utils/design";
+import { groupLineElements, groupRenderSections } from "../utils/resumeLayout";
 
 /**
  * A helper component to render a single element.
@@ -102,15 +103,8 @@ const ElementRenderer = ({ element, disableLinks }) => {
   return content;
 };
 
-const renderLineGroups = (elements, disableLinks) => {
-  const groupedLines = elements.reduce((acc, element) => {
-    if (element.isInline && acc.length > 0) {
-      acc[acc.length - 1].push(element);
-    } else {
-      acc.push([element]);
-    }
-    return acc;
-  }, []);
+const renderLineGroups = (elements, disableLinks, wrapMeasureGroups = false) => {
+  const groupedLines = groupLineElements(elements);
 
   return groupedLines.map((lineGroup, index) => {
     const lineLayout = lineGroup.find((element) => element.layout)?.layout || 'between';
@@ -130,117 +124,59 @@ const renderLineGroups = (elements, disableLinks) => {
       baseline: 'baseline',
     };
 
-    if (lineGroup.length > 1) {
+    const renderedGroup = lineGroup.length > 1 ? (
+      <div
+        key={index}
+        style={{
+          display: 'flex',
+          justifyContent: justifyContentMap[lineLayout] || 'space-between',
+          alignItems: alignItemsMap[lineAlign] || 'baseline',
+          gap: /^\d+$/.test(String(lineGap)) ? `${lineGap}px` : lineGap,
+          flexWrap: 'wrap',
+        }}
+      >
+        {lineGroup.map((element, elIndex) => (
+          <ElementRenderer key={elIndex} element={element} disableLinks={disableLinks} />
+        ))}
+      </div>
+    ) : (
+      <ElementRenderer key={index} element={lineGroup[0]} disableLinks={disableLinks} />
+    );
+
+    if (wrapMeasureGroups) {
       return (
         <div
           key={index}
-          style={{
-            display: 'flex',
-            justifyContent: justifyContentMap[lineLayout] || 'space-between',
-            alignItems: alignItemsMap[lineAlign] || 'baseline',
-            gap: /^\d+$/.test(String(lineGap)) ? `${lineGap}px` : lineGap,
-            flexWrap: 'wrap',
-          }}
+          data-measure-group={index}
+          style={{ display: 'flex', flexDirection: 'column' }}
         >
-          {lineGroup.map((element, elIndex) => (
-            <ElementRenderer key={elIndex} element={element} disableLinks={disableLinks} />
-          ))}
+          {renderedGroup}
         </div>
       );
     }
 
-    return <ElementRenderer key={index} element={lineGroup[0]} disableLinks={disableLinks} />;
+    return renderedGroup;
   });
 };
 
-const groupRenderSections = (elements) => {
-  const sections = [];
-  const columnStyleMap = {
-    backgroundColor: 'columnBackgroundColor',
-    padding: 'columnPadding',
-    paddingTop: 'columnPaddingTop',
-    paddingBottom: 'columnPaddingBottom',
-    paddingLeft: 'columnPaddingLeft',
-    paddingRight: 'columnPaddingRight',
-    borderWidth: 'columnBorderWidth',
-    borderColor: 'columnBorderColor',
-    borderRadius: 'columnBorderRadius',
-  };
+/**
+ * @param {{
+ *   parsedJson: import('../utils/resumeLayout').ParsedResume | null | undefined,
+ *   sections?: import('../utils/resumeLayout').RenderSection[] | null,
+ *   disableLinks?: boolean,
+ *   wrapMeasureGroups?: boolean,
+ * }} props
+ */
+export const Preview = ({
+  parsedJson,
+  sections = null,
+  disableLinks = false,
+  wrapMeasureGroups = false,
+}) => {
+  const hasElements = parsedJson && parsedJson.elements && parsedJson.elements.length > 0;
+  const hasSections = Array.isArray(sections);
 
-  for (let index = 0; index < elements.length; index += 1) {
-    const element = elements[index];
-    const columnName = element.styles?.column;
-
-    if (!columnName) {
-      sections.push({ type: 'elements', elements: [element] });
-      continue;
-    }
-
-    const columnElements = [];
-
-    while (index < elements.length && elements[index].styles?.column) {
-      columnElements.push(elements[index]);
-      index += 1;
-    }
-
-    index -= 1;
-
-    const columns = [];
-    const byName = new Map();
-
-    columnElements.forEach((columnElement) => {
-      const name = columnElement.styles.column;
-      if (!byName.has(name)) {
-        const columnConfig = {
-          name,
-          width: columnElement.styles.columnWidth || null,
-          styles: {
-            backgroundColor: columnElement.styles.columnBackgroundColor || null,
-            padding: columnElement.styles.columnPadding || null,
-            paddingTop: columnElement.styles.columnPaddingTop || null,
-            paddingBottom: columnElement.styles.columnPaddingBottom || null,
-            paddingLeft: columnElement.styles.columnPaddingLeft || null,
-            paddingRight: columnElement.styles.columnPaddingRight || null,
-            borderWidth: columnElement.styles.columnBorderWidth || null,
-            borderColor: columnElement.styles.columnBorderColor || null,
-            borderRadius: columnElement.styles.columnBorderRadius || null,
-          },
-          elements: [],
-        };
-        byName.set(name, columnConfig);
-        columns.push(columnConfig);
-      }
-      const columnConfig = byName.get(name);
-      if (!columnConfig.width && columnElement.styles.columnWidth) {
-        columnConfig.width = columnElement.styles.columnWidth;
-      }
-      Object.entries(columnStyleMap).forEach(([styleKey, elementKey]) => {
-        if (!columnConfig.styles[styleKey] && columnElement.styles[elementKey]) {
-          columnConfig.styles[styleKey] = columnElement.styles[elementKey];
-        }
-      });
-      columnConfig.elements.push(columnElement);
-    });
-
-    const columnGap = columnElements.find((columnElement) => columnElement.styles?.columnGap)?.styles?.columnGap || '24';
-    sections.push({ type: 'columns', columns, gap: columnGap });
-  }
-
-  const mergedSections = [];
-  sections.forEach((section) => {
-    const previousSection = mergedSections[mergedSections.length - 1];
-    if (section.type === 'elements' && previousSection?.type === 'elements') {
-      previousSection.elements.push(...section.elements);
-    } else {
-      mergedSections.push(section);
-    }
-  });
-
-  return mergedSections;
-};
-
-export const Preview = ({ parsedJson, disableLinks = false }) => {
-  if (!parsedJson || !parsedJson.elements || parsedJson.elements.length === 0) {
+  if (!hasSections && !hasElements) {
     return (
       <div className="preview-empty">
         Output will be rendered here...
@@ -248,13 +184,13 @@ export const Preview = ({ parsedJson, disableLinks = false }) => {
     );
   }
 
-  const pageStyle = convertToReactStyles(parsedJson.pageStyles || {});
-  const renderSections = groupRenderSections(parsedJson.elements);
+  const pageStyle = convertToReactStyles(parsedJson?.pageStyles || {});
+  const renderSections = hasSections ? sections : groupRenderSections(parsedJson.elements);
   const previewContentStyle = {
-    minHeight: '100%',
     display: 'flex',
     flexDirection: 'column',
     ...pageStyle,
+    ...(wrapMeasureGroups ? { minHeight: '0px', flex: 'none' } : {}),
   };
 
   return (
@@ -262,12 +198,16 @@ export const Preview = ({ parsedJson, disableLinks = false }) => {
       {renderSections.map((section, sectionIndex) => {
         if (section.type === 'columns') {
           const normalizedGap = /^\d+$/.test(String(section.gap)) ? `${section.gap}px` : section.gap;
-          const hasRemainingHeight = section.columns.some((column) =>
-            column.elements.some((element) => element.styles?.height === 'remaining')
-          );
+          const hasRemainingHeight =
+            !wrapMeasureGroups &&
+            (section.stretchRemaining ||
+              section.columns.some((column) =>
+                column.elements.some((element) => element.styles?.height === 'remaining')
+              ));
           return (
             <div
               key={sectionIndex}
+              data-measure-section={wrapMeasureGroups ? sectionIndex : undefined}
               className="preview-columns"
               style={{
                 display: 'flex',
@@ -301,8 +241,13 @@ export const Preview = ({ parsedJson, disableLinks = false }) => {
                   }),
                 };
                 return (
-                  <div key={column.name} className="preview-column" style={columnStyle}>
-                    {renderLineGroups(column.elements, disableLinks)}
+                  <div
+                    key={column.name}
+                    data-measure-column={wrapMeasureGroups ? column.name : undefined}
+                    className="preview-column"
+                    style={columnStyle}
+                  >
+                    {renderLineGroups(column.elements, disableLinks, wrapMeasureGroups)}
                   </div>
                 );
               })}
@@ -310,9 +255,21 @@ export const Preview = ({ parsedJson, disableLinks = false }) => {
           );
         }
 
+        if (wrapMeasureGroups) {
+          return (
+            <div
+              key={sectionIndex}
+              data-measure-section={sectionIndex}
+              style={{ display: 'flex', flexDirection: 'column' }}
+            >
+              {renderLineGroups(section.elements, disableLinks, true)}
+            </div>
+          );
+        }
+
         return (
           <React.Fragment key={sectionIndex}>
-            {renderLineGroups(section.elements, disableLinks)}
+            {renderLineGroups(section.elements, disableLinks, false)}
           </React.Fragment>
         );
       })}

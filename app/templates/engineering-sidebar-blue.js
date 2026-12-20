@@ -9,6 +9,7 @@ declare github="github.com/norabennett"
 start
 init page
 set padding "0"
+set bleed "18"
 end
 
 start

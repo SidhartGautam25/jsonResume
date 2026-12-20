@@ -15,6 +15,12 @@ import executivePhotoBanner from "./executive-photo-banner.js";
 import royalBannerSidebar from "./royal-banner-sidebar.js";
 import modernProfileImageSplit from "./modern-profile-image-split.js";
 import uxDarkSidebarPhoto from "./ux-dark-sidebar-photo.js";
+import academicLatexCv from "./academic-latex-cv.js";
+import emeraldSplitModern from "./emerald-split-modern.js";
+import slateTimelinePro from "./slate-timeline-pro.js";
+import terracottaCreativeGrid from "./terracotta-creative-grid.js";
+import midnightDataScientist from "./midnight-data-scientist.js";
+import compactTwoPageSenior from "./compact-two-page-senior.js";
 
 export const templates = {
   full,
@@ -34,4 +40,10 @@ export const templates = {
   royal_banner_sidebar: royalBannerSidebar,
   modern_profile_image_split: modernProfileImageSplit,
   ux_dark_sidebar_photo: uxDarkSidebarPhoto,
+  academic_latex_cv: academicLatexCv,
+  emerald_split_modern: emeraldSplitModern,
+  slate_timeline_pro: slateTimelinePro,
+  terracotta_creative_grid: terracottaCreativeGrid,
+  midnight_data_scientist: midnightDataScientist,
+  compact_two_page_senior: compactTwoPageSenior,
 };

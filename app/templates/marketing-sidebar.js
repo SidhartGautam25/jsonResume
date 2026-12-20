@@ -8,6 +8,7 @@ declare phone="(415) 555-7890"
 start
 init page
 set padding "0"
+set bleed "18"
 end
 
 start

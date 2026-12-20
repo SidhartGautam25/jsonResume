@@ -3,7 +3,7 @@ import React from 'react';
 import Link from 'next/link';
 import { templates } from './templates/registry';
 import { parseCodeToJson } from './utils/jsonParsing';
-import { Preview } from "./comp/preview";
+import { A4Thumbnail } from "./comp/a4-thumbnail";
 import { SiteHeader } from "./comp/site-header";
 
 const features = [
@@ -70,7 +70,7 @@ export default function Home() {
           <div className="hero-preview-card">
             <div className="hero-preview-label">Featured template preview</div>
             <div className="hero-preview-paper">
-              <Preview parsedJson={parseCodeToJson(templates.professional)} disableLinks={true} />
+              <A4Thumbnail parsedJson={parseCodeToJson(templates.professional)} />
             </div>
           </div>
         </section>
@@ -102,9 +102,7 @@ export default function Home() {
                <Link href={`/editor?template=${key}`} key={key} style={{ textDecoration: 'none' }}>
                  <div className="gallery-card">
                    <div className="gallery-thumbnail-wrap">
-                     <div className="gallery-thumbnail">
-                        <Preview parsedJson={parsedRes} disableLinks={true} />
-                     </div>
+                     <A4Thumbnail parsedJson={parsedRes} />
                    </div>
                    <div className="gallery-card-footer">
                      <h3>{formatTemplateName(key)}</h3>
