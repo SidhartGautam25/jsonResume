@@ -33,6 +33,9 @@ const STAGE_PADDING_PX = 16;
 type A4PreviewProps = {
   parsedJson: ParsedResume;
   className?: string;
+  onCompile?: () => void;
+  onUploadImage?: () => void;
+  onExportYaml?: () => void;
   onDownloadPdf?: () => void;
   isDownloadingPdf?: boolean;
   onPagesChange?: (pages: RenderSection[][]) => void;
@@ -270,6 +273,9 @@ const computePaginatedPages = (
 export function A4Preview({
   parsedJson,
   className,
+  onCompile,
+  onUploadImage,
+  onExportYaml,
   onDownloadPdf,
   isDownloadingPdf = false,
   onPagesChange,
@@ -506,8 +512,51 @@ export function A4Preview({
 
         <div className="preview-toolbar-actions">
           <span className="preview-page-badge" title="Current page / Total A4 pages">
-            {currentPage} / {totalPages} · A4
+            {currentPage}/{totalPages}
           </span>
+          {onCompile ? (
+            <button
+              type="button"
+              className="preview-action-btn preview-compile-btn"
+              onClick={onCompile}
+              title="Compile resume"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10" />
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+              </svg>
+              <span>Compile</span>
+            </button>
+          ) : null}
+          {onUploadImage ? (
+            <button
+              type="button"
+              className="preview-action-btn"
+              onClick={onUploadImage}
+              title="Upload Image"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                <circle cx="8.5" cy="8.5" r="1.5" />
+                <polyline points="21 15 16 10 5 21" />
+              </svg>
+              <span>Image</span>
+            </button>
+          ) : null}
+          {onExportYaml ? (
+            <button
+              type="button"
+              className="preview-action-btn"
+              onClick={onExportYaml}
+              title="Export YAML"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                <polyline points="14 2 14 8 20 8" />
+              </svg>
+              <span>Export YAML</span>
+            </button>
+          ) : null}
           {onDownloadPdf ? (
             <button
               type="button"
@@ -521,7 +570,7 @@ export function A4Preview({
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
-              <span>{isDownloadingPdf ? 'Downloading...' : 'Download PDF'}</span>
+              <span>{isDownloadingPdf ? 'Saving...' : 'PDF'}</span>
             </button>
           ) : null}
         </div>

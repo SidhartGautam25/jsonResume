@@ -18,7 +18,59 @@ import {
 } from "../utils/resumeLayout";
 
 const UPLOADED_ASSETS_STORAGE_KEY = 'codeResume-uploaded-assets';
+const SIDEBAR_OPEN_STORAGE_KEY = 'codeResume-sidebar-open';
 const ASSET_TOKEN_PREFIX = '@asset:';
+
+const formatYamlScalar = (value: unknown): string => {
+  if (value === null || value === undefined) return 'null';
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  const str = String(value);
+  if (str === '') return '""';
+  const needsQuotes =
+    /^[\s\-?:,[\]{}#&*!|>'"%@`]|[\s:]$|\n|: |\s#|^(true|false|null|yes|no|on|off|~)$/i.test(str) ||
+    /^-?\d+(\.\d+)?$/.test(str);
+  return needsQuotes ? JSON.stringify(str) : str;
+};
+
+const toYaml = (value: unknown, indent = 0): string => {
+  const pad = '  '.repeat(indent);
+
+  if (Array.isArray(value)) {
+    if (value.length === 0) return '[]';
+    return value
+      .map((item) => {
+        if (item !== null && typeof item === 'object') {
+          const nested = toYaml(item, indent + 1);
+          if (nested === '{}' || nested === '[]') {
+            return `${pad}- ${nested}`;
+          }
+          return `${pad}-\n${nested}`;
+        }
+        return `${pad}- ${formatYamlScalar(item)}`;
+      })
+      .join('\n');
+  }
+
+  if (value !== null && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (entries.length === 0) return '{}';
+    return entries
+      .map(([key, item]) => {
+        const safeKey = /^[A-Za-z_][A-Za-z0-9_-]*$/.test(key) ? key : JSON.stringify(key);
+        if (item !== null && typeof item === 'object') {
+          const nested = toYaml(item, indent + 1);
+          if (nested === '{}' || nested === '[]') {
+            return `${pad}${safeKey}: ${nested}`;
+          }
+          return `${pad}${safeKey}:\n${nested}`;
+        }
+        return `${pad}${safeKey}: ${formatYamlScalar(item)}`;
+      })
+      .join('\n');
+  }
+
+  return `${pad}${formatYamlScalar(value)}`;
+};
 
 const toKebabCase = (value: string) => value.replace(/[A-Z]/g, (match) => `-${match.toLowerCase()}`);
 
@@ -267,6 +319,16 @@ function EditorContent() {
   const [parsedJson, setParsedJson] = useState<ParsedResume>(initialParsedJson);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+    try {
+      return window.localStorage.getItem(SIDEBAR_OPEN_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const paginatedPagesRef = useRef<RenderSection[][] | null>(null);
   const handlePagesChange = useCallback((pages: RenderSection[][]) => {
@@ -277,25 +339,13 @@ function EditorContent() {
     window.localStorage.setItem(UPLOADED_ASSETS_STORAGE_KEY, JSON.stringify(uploadedAssets));
   }, [uploadedAssets]);
 
-  const buildSelfContainedDsl = (sourceCode: string, assets: Record<string, string>) =>
-    sourceCode
-      .split('\n')
-      .map((line) => {
-        const declareMatch = line.match(/^(\s*)declare\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*["'](@asset:[A-Za-z_][A-Za-z0-9_]*)["']\s*$/);
-        if (!declareMatch) {
-          return line;
-        }
-
-        const [, indentation, variableName, assetToken] = declareMatch;
-        const assetKey = assetToken.slice(ASSET_TOKEN_PREFIX.length);
-        const assetValue = assets[assetKey];
-        if (!assetValue) {
-          return line;
-        }
-
-        return `${indentation}declare ${variableName}="${assetValue}"`;
-      })
-      .join('\n');
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, String(isSidebarOpen));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [isSidebarOpen]);
 
   const compileCode = (nextCode: string, assetMap: Record<string, string> = uploadedAssets) => {
     const result = parseCodeToJson(nextCode, assetMap) as ParsedResume;
@@ -325,23 +375,9 @@ function EditorContent() {
     compileCode(code);
   };
 
-  const handleExportJson = () => {
+  const handleExportYaml = () => {
     const result = compileCode(code);
-    downloadFile('resume.json', JSON.stringify(result, null, 2), 'application/json');
-  };
-
-  const handleExportDsl = () => {
-    downloadFile('resume.coderesume.txt', buildSelfContainedDsl(code, uploadedAssets), 'text/plain;charset=utf-8');
-  };
-
-  const handleExportHtml = async () => {
-    const result = compileCode(code);
-    await waitForNextPaint();
-    downloadFile(
-      'resume.html',
-      renderHtmlDocument(result, paginatedPagesRef.current),
-      'text/html;charset=utf-8'
-    );
+    downloadFile('resume.yaml', `${toYaml(result)}\n`, 'application/x-yaml;charset=utf-8');
   };
 
   const handleExportPdf = async () => {
@@ -443,52 +479,50 @@ function EditorContent() {
   };
 
   return (
-    <div className="app-root">
-      <div className="editor-layout-wrapper">
-        <aside className="editor-sidebar">
-          <Link href="/" className="editor-sidebar-link" title="Home">
-            <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
-          </Link>
-          <Link href="/templates" className="editor-sidebar-link" title="Templates">
-            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
-          </Link>
-          <Link href="/docs" className="editor-sidebar-link" title="Documentation">
-            <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
-          </Link>
-        </aside>
+    <div className="app-root editor-app-root">
+      <div className={`editor-layout-wrapper${isSidebarOpen ? '' : ' sidebar-collapsed'}`}>
+        {isSidebarOpen ? (
+          <aside className="editor-sidebar">
+            <button
+              type="button"
+              className="editor-sidebar-link editor-sidebar-toggle"
+              onClick={() => setIsSidebarOpen(false)}
+              title="Hide sidebar"
+              aria-label="Hide sidebar"
+            >
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+            </button>
+            <Link href="/" className="editor-sidebar-link" title="Home">
+              <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+            </Link>
+            <Link href="/templates" className="editor-sidebar-link" title="Templates">
+              <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            </Link>
+            <Link href="/docs" className="editor-sidebar-link" title="Documentation">
+              <svg viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+            </Link>
+          </aside>
+        ) : (
+          <button
+            type="button"
+            className="sidebar-toggle-fab"
+            onClick={() => setIsSidebarOpen(true)}
+            title="Show navigation sidebar"
+            aria-label="Show navigation sidebar"
+          >
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="9" y1="3" x2="9" y2="21"></line></svg>
+          </button>
+        )}
 
         <div className="grid editor-grid">
           <div className="panel panel-left editor-panel">
-            <div className="editor-toolbar">
-              <button onClick={handleCompile} className="compile-btn">
-                Compile
-              </button>
-              <div className="export-row">
-                <button onClick={handleOpenImageUpload} className="secondary-action-btn">
-                  Upload Image
-                </button>
-                <button onClick={handleExportPdf} className="secondary-action-btn" disabled={isExportingPdf}>
-                  {isExportingPdf ? 'Exporting PDF...' : 'Export PDF'}
-                </button>
-                <button onClick={handleExportHtml} className="secondary-action-btn">
-                  Export HTML
-                </button>
-                <button onClick={handleExportJson} className="secondary-action-btn">
-                  Export JSON
-                </button>
-                <button onClick={handleExportDsl} className="secondary-action-btn">
-                  Export TXT
-                </button>
-              </div>
-              <input
-                ref={imageInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                style={{ display: 'none' }}
-              />
-            </div>
-
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleImageUpload}
+              style={{ display: 'none' }}
+            />
             <div className="editor-wrap">
               <Editor code={code} setCode={setCode} />
             </div>
@@ -505,6 +539,9 @@ function EditorContent() {
             ) : null}
             <A4Preview
               parsedJson={parsedJson}
+              onCompile={handleCompile}
+              onUploadImage={handleOpenImageUpload}
+              onExportYaml={handleExportYaml}
               onDownloadPdf={handleExportPdf}
               isDownloadingPdf={isExportingPdf}
               onPagesChange={handlePagesChange}
