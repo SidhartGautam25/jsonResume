@@ -579,10 +579,18 @@ body {
   background: rgba(2, 6, 23, 0.38);
 }
 
+.preview-pages-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  margin: auto;
+  flex-shrink: 0;
+}
+
 .preview-scale-box {
   position: relative;
   flex-shrink: 0;
-  margin: auto;
 }
 
 .preview-scale-box .paper {
@@ -1001,19 +1009,41 @@ body {
 
   .preview-panel {
     width: 210mm !important;
-    height: 297mm !important;
+    height: auto !important;
     overflow: visible !important;
   }
 
+  .preview-measure-root {
+    display: none !important;
+  }
+
   .preview-stage,
+  .preview-pages-stack {
+    display: block !important;
+    width: 210mm !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    gap: 0 !important;
+    overflow: visible !important;
+    visibility: visible !important;
+  }
+
   .preview-scale-box {
     display: block !important;
     width: 210mm !important;
     height: 297mm !important;
     margin: 0 !important;
     padding: 0 !important;
-    overflow: visible !important;
+    overflow: hidden !important;
     visibility: visible !important;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .preview-scale-box:last-child {
+    break-after: auto;
+    page-break-after: auto;
   }
 
   .paper,

@@ -1,34 +1,21 @@
 'use client'
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { Editor, Preview } from "../comp/preview";
+import { Editor } from "../comp/preview";
 import { A4Preview } from "../comp/a4-preview";
 import { parseCodeToJson } from '../utils/jsonParsing';
 import { templates } from '../templates/registry';
 import { SiteHeader } from "../comp/site-header";
 import { convertToReactStyles } from "../utils/design";
-
-type ParsedContentItem = {
-  type: string;
-  value?: string;
-};
-
-type ParsedElement = {
-  type: string;
-  content: ParsedContentItem[];
-  styles: Record<string, string>;
-  isInline: boolean;
-  src?: string | null;
-  url: string | null;
-  layout: string | null;
-  gap: string | null;
-};
-
-type ParsedResume = {
-  pageStyles?: Record<string, string>;
-  elements: ParsedElement[];
-};
+import {
+  groupLineElements,
+  groupRenderSections,
+  type ParsedContentItem,
+  type ParsedElement,
+  type ParsedResume,
+  type RenderSection,
+} from "../utils/resumeLayout";
 
 const UPLOADED_ASSETS_STORAGE_KEY = 'codeResume-uploaded-assets';
 const ASSET_TOKEN_PREFIX = '@asset:';
@@ -53,107 +40,6 @@ const toReactStyleMap = (
   styles?: Record<string, string | number | null | undefined>
 ): Record<string, string> =>
   convertToReactStyles((styles ?? {}) as unknown as Record<string, string>) as Record<string, string>;
-
-const groupRenderSections = (elements: ParsedElement[]) => {
-  const columnStyleMap: Record<string, string> = {
-    backgroundColor: 'columnBackgroundColor',
-    padding: 'columnPadding',
-    paddingTop: 'columnPaddingTop',
-    paddingBottom: 'columnPaddingBottom',
-    paddingLeft: 'columnPaddingLeft',
-    paddingRight: 'columnPaddingRight',
-    borderWidth: 'columnBorderWidth',
-    borderColor: 'columnBorderColor',
-    borderRadius: 'columnBorderRadius',
-  };
-  const sections: Array<
-    | { type: 'elements'; elements: ParsedElement[] }
-    | {
-        type: 'columns';
-        columns: Array<{
-          name: string;
-          width: string | null;
-          styles: Record<string, string | null>;
-          elements: ParsedElement[];
-        }>;
-        gap: string;
-      }
-  > = [];
-
-  for (let index = 0; index < elements.length; index += 1) {
-    const element = elements[index];
-    const columnName = element.styles?.column;
-
-    if (!columnName) {
-      sections.push({ type: 'elements', elements: [element] });
-      continue;
-    }
-
-    const columnElements: ParsedElement[] = [];
-
-    while (index < elements.length && elements[index].styles?.column) {
-      columnElements.push(elements[index]);
-      index += 1;
-    }
-
-    index -= 1;
-
-    const columns: Array<{ name: string; width: string | null; styles: Record<string, string | null>; elements: ParsedElement[] }> = [];
-    const byName = new Map<string, { name: string; width: string | null; styles: Record<string, string | null>; elements: ParsedElement[] }>();
-
-    columnElements.forEach((columnElement) => {
-      const name = columnElement.styles.column;
-      if (!byName.has(name)) {
-        const columnConfig = {
-          name,
-          width: columnElement.styles.columnWidth || null,
-          styles: {
-            backgroundColor: columnElement.styles.columnBackgroundColor || null,
-            padding: columnElement.styles.columnPadding || null,
-            paddingTop: columnElement.styles.columnPaddingTop || null,
-            paddingBottom: columnElement.styles.columnPaddingBottom || null,
-            paddingLeft: columnElement.styles.columnPaddingLeft || null,
-            paddingRight: columnElement.styles.columnPaddingRight || null,
-            borderWidth: columnElement.styles.columnBorderWidth || null,
-            borderColor: columnElement.styles.columnBorderColor || null,
-            borderRadius: columnElement.styles.columnBorderRadius || null,
-          },
-          elements: [],
-        };
-        byName.set(name, columnConfig);
-        columns.push(columnConfig);
-      }
-      const columnConfig = byName.get(name);
-      if (!columnConfig) {
-        return;
-      }
-      if (!columnConfig.width && columnElement.styles.columnWidth) {
-        columnConfig.width = columnElement.styles.columnWidth;
-      }
-      Object.entries(columnStyleMap).forEach(([styleKey, elementKey]) => {
-        if (!columnConfig.styles[styleKey] && columnElement.styles[elementKey]) {
-          columnConfig.styles[styleKey] = columnElement.styles[elementKey];
-        }
-      });
-      columnConfig.elements.push(columnElement);
-    });
-
-    const columnGap = columnElements.find((columnElement) => columnElement.styles?.columnGap)?.styles?.columnGap || '24';
-    sections.push({ type: 'columns', columns, gap: columnGap });
-  }
-
-  const mergedSections: typeof sections = [];
-  sections.forEach((section) => {
-    const previousSection = mergedSections[mergedSections.length - 1];
-    if (section.type === 'elements' && previousSection?.type === 'elements') {
-      previousSection.elements.push(...section.elements);
-    } else {
-      mergedSections.push(section);
-    }
-  });
-
-  return mergedSections;
-};
 
 const renderContentItem = (item: ParsedContentItem) => {
   if (item.type === 'text') return `<span>${escapeHtml(item.value || '')}</span>`;
@@ -208,16 +94,9 @@ const renderElementHtml = (element: ParsedElement) => {
   return content;
 };
 
-const renderHtmlDocument = (parsedJson: ParsedResume) => {
+const renderHtmlDocument = (parsedJson: ParsedResume, paginatedPages?: RenderSection[][] | null) => {
   const renderLineGroups = (elements: ParsedElement[]) => {
-    const groupedLines = elements.reduce((acc: ParsedElement[][], element: ParsedElement) => {
-      if (element.isInline && acc.length > 0) {
-        acc[acc.length - 1].push(element);
-      } else {
-        acc.push([element]);
-      }
-      return acc;
-    }, []);
+    const groupedLines = groupLineElements(elements);
 
     const justifyContentMap: Record<string, string> = {
       start: 'flex-start',
@@ -247,42 +126,54 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
     }).join('');
   };
 
-  const renderSections = groupRenderSections(parsedJson.elements);
-  const html = renderSections.map((section) => {
-    if (section.type === 'columns') {
-      const normalizedGap = /^\d+(\.\d+)?$/.test(String(section.gap)) ? `${section.gap}px` : section.gap;
-      const hasRemainingHeight = section.columns.some((column) =>
-        column.elements.some((element) => element.styles?.height === 'remaining')
-      );
-      const columnsHtml = section.columns.map((column) => {
-        const width = column.width || '1fr';
-        const normalizedWidth = /^\d+(\.\d+)?$/.test(String(width)) ? `${width}px` : width;
-        const isFixedWidth = /^\d+(\.\d+)?(px)?$/.test(String(width));
-        const containerStyle = styleObjectToString(toReactStyleMap({
-          backgroundColor: column.styles.backgroundColor || '',
-          padding: column.styles.padding || '',
-          paddingTop: column.styles.paddingTop || '',
-          paddingBottom: column.styles.paddingBottom || '',
-          paddingLeft: column.styles.paddingLeft || '',
-          paddingRight: column.styles.paddingRight || '',
-          borderWidth: column.styles.borderWidth || '',
-          borderColor: column.styles.borderColor || '',
-          borderRadius: column.styles.borderRadius || '',
-        }));
-        const columnStyle = width === '1fr'
-          ? `flex:1;min-width:0;display:flex;flex-direction:column;${containerStyle}`
-          : isFixedWidth
-            ? `width:${normalizedWidth};min-width:0;flex-shrink:0;display:flex;flex-direction:column;${containerStyle}`
-            : `flex-basis:${normalizedWidth};min-width:0;flex-shrink:1;display:flex;flex-direction:column;${containerStyle}`;
-        return `<div style="${columnStyle}">${renderLineGroups(column.elements)}</div>`;
-      }).join('');
-      return `<div style="display:flex;align-items:stretch;gap:${normalizedGap};${hasRemainingHeight ? 'flex:1;min-height:0;' : ''}">${columnsHtml}</div>`;
-    }
+  const renderSectionsHtml = (sections: RenderSection[]) =>
+    sections.map((section) => {
+      if (section.type === 'columns') {
+        const normalizedGap = /^\d+(\.\d+)?$/.test(String(section.gap)) ? `${section.gap}px` : section.gap;
+        const hasRemainingHeight =
+          Boolean(section.stretchRemaining) ||
+          section.columns.some((column) =>
+            column.elements.some((element) => element.styles?.height === 'remaining')
+          );
+        const columnsHtml = section.columns.map((column) => {
+          const width = column.width || '1fr';
+          const normalizedWidth = /^\d+(\.\d+)?$/.test(String(width)) ? `${width}px` : width;
+          const isFixedWidth = /^\d+(\.\d+)?(px)?$/.test(String(width));
+          const containerStyle = styleObjectToString(toReactStyleMap({
+            backgroundColor: column.styles.backgroundColor || '',
+            padding: column.styles.padding || '',
+            paddingTop: column.styles.paddingTop || '',
+            paddingBottom: column.styles.paddingBottom || '',
+            paddingLeft: column.styles.paddingLeft || '',
+            paddingRight: column.styles.paddingRight || '',
+            borderWidth: column.styles.borderWidth || '',
+            borderColor: column.styles.borderColor || '',
+            borderRadius: column.styles.borderRadius || '',
+          }));
+          const columnStyle = width === '1fr'
+            ? `flex:1;min-width:0;display:flex;flex-direction:column;${containerStyle}`
+            : isFixedWidth
+              ? `width:${normalizedWidth};min-width:0;flex-shrink:0;display:flex;flex-direction:column;${containerStyle}`
+              : `flex-basis:${normalizedWidth};min-width:0;flex-shrink:1;display:flex;flex-direction:column;${containerStyle}`;
+          return `<div style="${columnStyle}">${renderLineGroups(column.elements)}</div>`;
+        }).join('');
+        return `<div style="display:flex;align-items:stretch;gap:${normalizedGap};${hasRemainingHeight ? 'flex:1;min-height:0;' : ''}">${columnsHtml}</div>`;
+      }
 
-    return renderLineGroups(section.elements);
-  }).join('');
+      return renderLineGroups(section.elements);
+    }).join('');
 
+  const pagesToRender =
+    paginatedPages && paginatedPages.length > 0
+      ? paginatedPages
+      : [groupRenderSections(parsedJson.elements)];
   const pageStyle = styleObjectToString(toReactStyleMap(parsedJson.pageStyles));
+  const pagesHtml = pagesToRender
+    .map(
+      (sections) =>
+        `<div class="page"><div class="preview-content" style="${pageStyle}">${renderSectionsHtml(sections)}</div></div>`
+    )
+    .join('\n    ');
 
   return `<!doctype html>
 <html lang="en">
@@ -292,8 +183,8 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
     <title>codeResume export</title>
     <style>
       *, *::before, *::after { box-sizing: border-box; }
-      body { margin: 0; padding: 32px; background: #f8fafc; font-family: Arial, sans-serif; }
-      .page { width: 210mm; height: 297mm; margin: 0 auto; background: white; padding: 18px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08); }
+      body { margin: 0; padding: 32px; background: #e2e8f0; font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; gap: 24px; }
+      .page { width: 210mm; height: 297mm; margin: 0 auto; background: white; padding: 18px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12); }
       .preview-content { color: #111827; font-family: Arial, sans-serif; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; flex: 1; min-height: 0; }
       .preview-element .dot { margin-right: 8px; font-weight: 700; }
       .preview-muted { color: #64748b; }
@@ -311,11 +202,12 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
         }
         html, body {
           width: 210mm !important;
-          height: 297mm !important;
+          height: auto !important;
           margin: 0 !important;
           padding: 0 !important;
+          display: block !important;
           background: white !important;
-          overflow: hidden !important;
+          overflow: visible !important;
         }
         .page {
           width: 210mm !important;
@@ -327,6 +219,12 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
           box-sizing: border-box !important;
           box-shadow: none !important;
           overflow: hidden !important;
+          break-after: page;
+          page-break-after: always;
+        }
+        .page:last-child {
+          break-after: auto;
+          page-break-after: auto;
         }
         .preview-content {
           flex: 1;
@@ -341,9 +239,7 @@ const renderHtmlDocument = (parsedJson: ParsedResume) => {
     </style>
   </head>
   <body>
-    <div class="page">
-      <div class="preview-content" style="${pageStyle}">${html}</div>
-    </div>
+    ${pagesHtml}
   </body>
 </html>`;
 };
@@ -372,6 +268,10 @@ function EditorContent() {
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const paginatedPagesRef = useRef<RenderSection[][] | null>(null);
+  const handlePagesChange = useCallback((pages: RenderSection[][]) => {
+    paginatedPagesRef.current = pages;
+  }, []);
 
   useEffect(() => {
     window.localStorage.setItem(UPLOADED_ASSETS_STORAGE_KEY, JSON.stringify(uploadedAssets));
@@ -399,9 +299,17 @@ function EditorContent() {
 
   const compileCode = (nextCode: string, assetMap: Record<string, string> = uploadedAssets) => {
     const result = parseCodeToJson(nextCode, assetMap) as ParsedResume;
+    paginatedPagesRef.current = null;
     setParsedJson(result);
     return result;
   };
+
+  const waitForNextPaint = () =>
+    new Promise<void>((resolve) => {
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => resolve());
+      });
+    });
 
   const downloadFile = (filename: string, content: string, mimeType: string) => {
     const blob = new Blob([content], { type: mimeType });
@@ -426,9 +334,14 @@ function EditorContent() {
     downloadFile('resume.coderesume.txt', buildSelfContainedDsl(code, uploadedAssets), 'text/plain;charset=utf-8');
   };
 
-  const handleExportHtml = () => {
+  const handleExportHtml = async () => {
     const result = compileCode(code);
-    downloadFile('resume.html', renderHtmlDocument(result), 'text/html;charset=utf-8');
+    await waitForNextPaint();
+    downloadFile(
+      'resume.html',
+      renderHtmlDocument(result, paginatedPagesRef.current),
+      'text/html;charset=utf-8'
+    );
   };
 
   const handleExportPdf = async () => {
@@ -441,13 +354,14 @@ function EditorContent() {
     setIsExportingPdf(true);
 
     try {
+      await waitForNextPaint();
       const response = await fetch('/api/export-pdf', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          html: renderHtmlDocument(result),
+          html: renderHtmlDocument(result, paginatedPagesRef.current),
           filename: 'resume.pdf',
         }),
       });
@@ -589,9 +503,12 @@ function EditorContent() {
                 </button>
               </div>
             ) : null}
-            <A4Preview onDownloadPdf={handleExportPdf} isDownloadingPdf={isExportingPdf}>
-              <Preview parsedJson={parsedJson} />
-            </A4Preview>
+            <A4Preview
+              parsedJson={parsedJson}
+              onDownloadPdf={handleExportPdf}
+              isDownloadingPdf={isExportingPdf}
+              onPagesChange={handlePagesChange}
+            />
           </div>
         </div>
       </div>
