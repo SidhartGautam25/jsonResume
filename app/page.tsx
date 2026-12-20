@@ -48,7 +48,7 @@ export default function Home() {
             <h1 className="hero-title">Build a professional resume with reusable syntax and live preview.</h1>
             <p className="hero-copy">
               codeResume turns resume editing into a developer workflow. Define your core details once,
-              reuse them everywhere, and keep design consistent with reusable styles.
+              reuse them everywhere, and export crisp A4 PDFs straight from the editor.
             </p>
             <div className="hero-actions">
               <Link href="/editor?template=full" className="primary-link">
@@ -64,13 +64,6 @@ export default function Home() {
                   {feature}
                 </span>
               ))}
-            </div>
-          </div>
-
-          <div className="hero-preview-card">
-            <div className="hero-preview-label">Featured template preview</div>
-            <div className="hero-preview-paper">
-              <A4Thumbnail parsedJson={parseCodeToJson(templates.professional)} />
             </div>
           </div>
         </section>
