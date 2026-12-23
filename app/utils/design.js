@@ -26,6 +26,9 @@ export const convertToReactStyles = (styles = {}) => {
       case 'fontWeight':
         reactStyles.fontWeight = value;
         break;
+      case 'fontStyle':
+        reactStyles.fontStyle = value;
+        break;
       case 'lineHeight':
         reactStyles.lineHeight = value;
         break;

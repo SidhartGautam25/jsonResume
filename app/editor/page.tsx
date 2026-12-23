@@ -8,6 +8,7 @@ import { parseCodeToJson } from '../utils/jsonParsing';
 import { templates } from '../templates/registry';
 import { SiteHeader } from "../comp/site-header";
 import { convertToReactStyles } from "../utils/design";
+import { getResumeIconSvgHtml } from "../utils/icons";
 import {
   groupLineElements,
   groupRenderSections,
@@ -99,6 +100,7 @@ const renderContentItem = (item: ParsedContentItem) => {
   if (item.type === 'strong') return `<strong>${escapeHtml(item.value || '')}</strong>`;
   if (item.type === 'muted') return `<span class="preview-muted">${escapeHtml(item.value || '')}</span>`;
   if (item.type === 'badge') return `<span class="preview-badge">${escapeHtml(item.value || '')}</span>`;
+  if (item.type === 'icon') return getResumeIconSvgHtml(item.value || '');
   if (item.type === 'dot') return `<span class="dot">•</span>`;
   if (item.type === 'pipe') return `<span class="preview-pipe">|</span>`;
   if (item.type === 'break') return '<br />';
@@ -111,7 +113,7 @@ const renderElementHtml = (element: ParsedElement) => {
   const hasBulletDot = (element.content || []).some((item) => item.type === 'dot');
 
   if (element.type === 'hr') {
-    const hrStyle = `${style};border:none;border-bottom-style:solid;border-color:${element.styles?.color || 'black'};width:100%;margin-top:1em;margin-bottom:1em;`;
+    const hrStyle = `border:none;border-bottom-style:solid;width:100%;margin-top:1em;margin-bottom:1em;${style};border-color:${element.styles?.color || 'black'};`;
     return `<hr style="${hrStyle}" />`;
   }
 
@@ -140,7 +142,7 @@ const renderElementHtml = (element: ParsedElement) => {
     : `<div class="preview-element" style="${style}">${(element.content || []).map(renderContentItem).join('')}</div>`;
 
   if (element.url) {
-    return `<a href="${escapeHtml(element.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">${content}</a>`;
+    return `<a href="${escapeHtml(element.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;color:inherit">${content}</a>`;
   }
 
   return content;
