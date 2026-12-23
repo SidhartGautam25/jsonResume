@@ -3,6 +3,7 @@
 import React from 'react';
 // import { convertToReactStyles } from "../../../codeResume/client/src/utils/design";
 import { convertToReactStyles } from "../utils/design";
+import { RESUME_ICONS } from "../utils/icons";
 import { groupLineElements, groupRenderSections } from "../utils/resumeLayout";
 
 /**
@@ -17,13 +18,13 @@ const ElementRenderer = ({ element, disableLinks }) => {
   // Handle HR tags separately
   if (element.type === 'hr') {
     const hrStyle = {
-      ...style,
       border: 'none', // Reset default border
       borderBottomStyle: 'solid',
-      borderColor: style.color || 'black',
       width: '100%',
       marginTop: '1em',
       marginBottom: '1em',
+      ...style,
+      borderColor: style.color || 'black',
     };
     return <hr style={hrStyle} />;
   }
@@ -62,6 +63,33 @@ const ElementRenderer = ({ element, disableLinks }) => {
     if (item.type === 'strong') return <strong key={i} className="preview-strong">{item.value}</strong>;
     if (item.type === 'muted') return <span key={i} className="preview-muted">{item.value}</span>;
     if (item.type === 'badge') return <span key={i} className="preview-badge">{item.value}</span>;
+    if (item.type === 'icon') {
+      const icon = RESUME_ICONS[item.value];
+      if (!icon) return null;
+      return (
+        <svg
+          key={i}
+          viewBox={icon.viewBox}
+          aria-hidden="true"
+          style={{
+            display: 'inline-block',
+            width: icon.size,
+            height: icon.size,
+            verticalAlign: icon.verticalAlign,
+            flexShrink: 0,
+          }}
+        >
+          <path
+            d={icon.path}
+            fill={icon.fill}
+            stroke={icon.stroke !== 'none' ? icon.stroke : undefined}
+            strokeWidth={icon.stroke !== 'none' ? icon.strokeWidth : undefined}
+            strokeLinecap={icon.stroke !== 'none' ? 'round' : undefined}
+            strokeLinejoin={icon.stroke !== 'none' ? 'round' : undefined}
+          />
+        </svg>
+      );
+    }
     if (item.type === 'dot') return <span key={i} className="dot">•</span>;
     if (item.type === 'pipe') return <span key={i} className="preview-pipe">|</span>;
     if (item.type === 'break') return <br key={i} />;
@@ -97,7 +125,7 @@ const ElementRenderer = ({ element, disableLinks }) => {
 
   // If the element has a URL, wrap it in an anchor tag unless disabled
   if (element.url && !disableLinks) {
-    return <a href={element.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>{content}</a>;
+    return <a href={element.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }}>{content}</a>;
   }
 
   return content;
@@ -497,7 +525,7 @@ export const Editor = ({ code, setCode }) => {
     let highlightedText = escapedText
       .replace(/"(.*?)"/g, '<span class="string">"$1"</span>') // Strings
       .replace(/\b(start|end|startFromSameLine)\b/g, '<span class="keyword-block">$1</span>') // Block keywords
-      .replace(/\b(declare|init|set|write|image|headline|strong|muted|badge|design|set_url|draw|add|layout|gap|align)\b/g, '<span class="keyword-command">$1</span>')
+      .replace(/\b(declare|init|set|write|image|headline|strong|muted|badge|icon|design|set_url|draw|add|layout|gap|align)\b/g, '<span class="keyword-command">$1</span>')
       .replace(/\$[A-Za-z_][A-Za-z0-9_]*/g, '<span class="variable-token">$&</span>');
 
     // Add extra newline at the end if the text ends with one, to keep scroll synchronized

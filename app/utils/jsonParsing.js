@@ -171,6 +171,9 @@ export const parseCodeToJson = (code, assets = {}) => {
         case 'badge':
           element.content.push({ type: 'badge', value: args });
           break;
+        case 'icon':
+          element.content.push({ type: 'icon', value: args });
+          break;
         case 'draw':
           if (args === 'line') {
             element.type = 'hr';
